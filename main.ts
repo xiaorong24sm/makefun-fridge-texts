@@ -155,6 +155,56 @@ if (audit.some((note) => note.startsWith("no "))) {
   throw new Error(`winner failed audit: ${audit.join("; ")}`);
 }
 
+// The runner-up table, kept so the choice stays inspectable: every
+// draft with its score, sorted best first. A fridge text that wins
+// by one point should still show its work, the way the milk shows
+// its date. Ties keep the earlier draft, which is the one written
+// before the fridge started negotiating with itself.
+interface ScoredDraft {
+  text: string;
+  score: number;
+  chars: number;
+}
+
+function rankDrafts(candidates: string[]): ScoredDraft[] {
+  const scored: ScoredDraft[] = candidates.map((text) => ({
+    text,
+    score: scoreDraft(text),
+    chars: [...text].length,
+  }));
+  scored.sort((a, b) => b.score - a.score || a.chars - b.chars);
+  return scored;
+}
+
+const ranking: ScoredDraft[] = rankDrafts(drafts);
+if (ranking[0].text !== line) {
+  throw new Error("winner is not the top-ranked draft");
+}
+if (ranking.length > 1 && ranking[0].score <= ranking[1].score) {
+  throw new Error("winner does not beat the runner-up outright");
+}
+
+// Relatability audit: the reader must recognise their own kitchen.
+// That takes at least two foods anyone has abandoned, a container
+// everyone owns, and an hour nobody chose to be awake for. A text
+// about caviar at noon would fail here even if it were funnier,
+// because nobody's fridge has that problem.
+function relatabilityAudit(text: string): string[] {
+  const notes: string[] = [];
+  const foods = ["milk", "chicken", "rice", "soup", "kale", "butter"];
+  const found = foods.filter((food) => text.includes(food));
+  if (found.length < 2) notes.push("fewer than two abandoned foods");
+  if (!text.includes("crisper")) notes.push("no container everyone owns");
+  if (!text.includes("a.m.")) notes.push("no hour nobody chose");
+  if (text.includes("caviar")) notes.push("not this kitchen");
+  return notes;
+}
+
+const relatability: string[] = relatabilityAudit(line);
+if (relatability.length > 0) {
+  throw new Error(`winner failed relatability: ${relatability.join("; ")}`);
+}
+
 function checkGate(text: string): void {
   const count = [...text].length;
   if (count < 1 || count > 160) {
